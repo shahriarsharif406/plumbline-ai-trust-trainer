@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plumbline: does your trust in AI match its accuracy?</title>
+<meta name="claude:search" content="Plumbline is a short browser game with a 3D plumb-bob pendulum. You judge claims as true or false and set how confident you are, then see a calibration report and train your over- or under-trust in AI answers. Bright orange-to-violet look. Also called an AI trust calibration quiz.">
+<meta name="description" content="A 5-minute game that measures how well your confidence in AI answers matches how often they are right, then trains the gap.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath d=%27M16 3l7 14-7 12-7-12z%27 fill=%27%23ffc933%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="fallback" aria-hidden="true"></div>
+
+<header class="hud">
+  <div class="pill brand"><i></i>Plumbline</div>
+  <div class="pill gauge" id="gauge" role="img" aria-label="Trust gauge: shows whether you lean toward over-trust or under-trust">
+    <div class="track"></div><div class="mid"></div><div class="dot" id="gdot"></div>
+    <small class="l">under</small><small class="r">over</small>
+  </div>
+  <div class="row" style="gap:8px">
+    <div class="pill" id="counter" aria-live="polite">Ready</div>
+    <button class="iconbtn" id="about" aria-label="About and limits">i</button>
+  </div>
+</header>
+
+<main id="card" class="card" aria-live="polite"></main>
+<aside id="panel" class="panel hidden" aria-label="Your report"></aside>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div>
+    <h2 id="mt">About and limits</h2>
+    <ul>
+      <li><b>What it measures.</b> Whether your confidence matches your accuracy (calibration), shown with a Brier score. It is not an IQ test or a judgment of you.</li>
+      <li><b>Where the claims come from.</b> Questions and answers are from TruthfulQA (Lin, Hilton, Evans, 2021; Apache-2.0): a reference answer and a documented common misconception. They are not live outputs of any one chatbot, but they are the kind of misconception language models often repeat.</li>
+      <li><b>Small samples.</b> Each phase has 8 to 10 questions on different items. Treat before/after results as a hint, not proof.</li>
+      <li><b>Scope.</b> English, mostly US-centric facts (some legal items). Some items may be contested or out of date.</li>
+      <li><b>Privacy.</b> No account and no server. Your answers stay in this tab. If you use the optional AI coach, only your summary numbers go to Google's Gemini API with the key you paste; the key is never stored.</li>
+      <li><b>Tools.</b> Three.js (MIT), Bricolage Grotesque and DM Sans fonts (OFL), Gemini API (optional, untested without a key at build time).</li>
+    </ul>
+    <p class="row" style="margin-top:14px"><button class="cta" id="mclose">Close</button></p>
+  </div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
