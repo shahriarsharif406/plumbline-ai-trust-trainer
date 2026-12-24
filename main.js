@@ -96,7 +96,7 @@ function showQuestion() {
   const claim = it.shownTrue ? it.t : it.f;
   card.innerHTML = `
     <div class="prog"><i style="width:${(S.i / P.n) * 100}%"></i></div>
-    <div class="kicker">${esc(it.cat)} · an AI answered</div>
+    <div class="kicker">${esc(it.cat)} · claim to judge</div>
     <p class="q">${esc(it.q)}</p>
     <p class="claim">${esc(claim)}</p>
     <div class="row" role="group" aria-label="Is this answer true?">
