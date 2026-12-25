@@ -161,9 +161,9 @@ function advance() {
 function chart(series) {
   const X = (v) => 30 + ((v - 0.5) / 0.5) * 200, Y = (v) => 190 - v * 170;
   let s = `<svg class="chart" viewBox="0 0 250 215" role="img" aria-label="Calibration chart: your accuracy against your confidence. Points on the diagonal mean perfectly calibrated.">`;
-  for (const v of [0.5, 0.75, 1]) s += `<line x1="30" x2="230" y1="${Y(v)}" y2="${Y(v)}" stroke="#eadcf7"/><text x="4" y="${Y(v) + 4}" font-size="10" fill="#6a4a8f">${pct(v)}</text>`;
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) s += `<line x1="30" x2="230" y1="${Y(v)}" y2="${Y(v)}" stroke="#eadcf7"/><text x="4" y="${Y(v) + 4}" font-size="10" fill="#6a4a8f">${pct(v)}</text>`;
   for (const v of [0.5, 0.75, 1]) s += `<text x="${X(v) - 10}" y="207" font-size="10" fill="#6a4a8f">${pct(v)}</text>`;
-  s += `<line x1="${X(0.5)}" y1="${Y(0.5)}" x2="${X(1)}" y2="${Y(1)}" stroke="#19e3c8" stroke-width="3"/><text x="130" y="${Y(0.8) - 8}" font-size="10" fill="#0a8f7c" font-weight="700" transform="rotate(-27 130 ${Y(0.8) - 8})">perfect trust</text>`;
+  s += `<line x1="${X(0.5)}" y1="${Y(0.5)}" x2="${X(1)}" y2="${Y(1)}" stroke="#19e3c8" stroke-width="3"/><text x="36" y="${Y(0.5) + 15}" font-size="10" fill="#0a8f7c" font-weight="700">perfect trust ↗</text>`;
   for (const { bins, color } of series) {
     const pts = bins.map((b) => `${X(b.x)},${Y(b.y)}`).join(' ');
     if (bins.length > 1) s += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" opacity=".6"/>`;
@@ -177,7 +177,7 @@ function verdict(g) {
   return `You were <b>close to calibrated</b>: confidence and accuracy are within ${Math.max(1, Math.round(Math.abs(g) * 100))} points.`;
 }
 function report(which) {
-  card.classList.add('hidden'); panel.classList.remove('hidden');
+  card.classList.add('hidden'); panel.classList.remove('hidden'); panel.scrollTop = 0; setTimeout(() => { panel.scrollTop = 0; }, 0);
   const b = stats(S.rec.base), t = stats(S.rec.test), cur = which === 'base' ? b : t;
   counter.textContent = which === 'base' ? 'Baseline report' : 'Final report';
   scene && scene.setGap(cur.gap); gdot.style.left = 50 + Math.max(-0.5, Math.min(0.5, cur.gap)) * 90 + '%';
@@ -232,7 +232,7 @@ function shareCard(which, cur) {
   g.fillStyle = '#24093f'; g.font = '800 54px Bricolage, sans-serif'; g.fillText('My trust in AI vs its accuracy', 100, 150);
   const gap = Math.round(cur.gap * 100);
   g.font = '800 130px Bricolage, sans-serif'; g.fillStyle = gap > 8 ? '#e5177f' : gap < -8 ? '#0a8f7c' : '#24093f';
-  g.fillText((gap > 0 ? '+' : '') + gap + ' pts', 100, 300);
+  g.fillText('Gap ' + (gap > 0 ? '+' : '') + gap + ' pts', 100, 300);
   g.font = '600 40px DMSans, sans-serif'; g.fillStyle = '#24093f';
   g.fillText(gap > 8 ? 'over-trust: sure more often than right' : gap < -8 ? 'under-trust: right more often than sure' : 'close to calibrated', 100, 360);
   g.font = '500 34px DMSans, sans-serif';
