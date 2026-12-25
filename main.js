@@ -23,7 +23,7 @@ const TIPS = {
   Misinformation: 'Check where a claim started and how old it is.'
 };
 
-let ITEMS = [], scene = null;
+let ITEMS = [], scene = null, AI = {}, AIS = null;
 const S = { phase: null, rec: { base: [], train: [], test: [] }, queue: [], i: 0, used: new Set(), cur: null, say: null, conf: 75, locked: false };
 
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -33,7 +33,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 function stats(recs) {
   const n = recs.length;
-  if (!n) return { n: 0, acc: 0, conf: 0, gap: 0, brier: 0, bins: [] };
+  if (!n) return { n: 0, acc: 0, conf: 0, gap: 0, brier: 0, bins: [], ece: 0, rel: 0, res: 0, unc: 0, hiN: 0, hiWrong: 0 };
   const acc = recs.filter((r) => r.correct).length / n;
   const conf = recs.reduce((a, r) => a + r.conf, 0) / n;
   const brier = recs.reduce((a, r) => a + r.brier, 0) / n;
@@ -43,7 +43,11 @@ function stats(recs) {
     const inb = recs.filter((r) => r.conf >= edges[b] && r.conf < edges[b + 1]);
     if (inb.length) bins.push({ x: inb.reduce((a, r) => a + r.conf, 0) / inb.length, y: inb.filter((r) => r.correct).length / inb.length, n: inb.length });
   }
-  return { n, acc, conf, gap: conf - acc, brier, bins };
+  const ece = bins.reduce((a, b) => a + (b.n / n) * Math.abs(b.y - b.x), 0);
+  const rel = bins.reduce((a, b) => a + (b.n / n) * (b.x - b.y) ** 2, 0);
+  const res = bins.reduce((a, b) => a + (b.n / n) * (b.y - acc) ** 2, 0);
+  const hi = recs.filter((r) => r.conf >= 0.9);
+  return { n, acc, conf, gap: conf - acc, brier, bins, ece, rel, res, unc: acc * (1 - acc), hiN: hi.length, hiWrong: hi.filter((r) => !r.correct).length };
 }
 function byCat(recs) {
   const m = {};
@@ -67,8 +71,10 @@ function insets() {
 
 function pickItems(n, weakCats = []) {
   const pool = ITEMS.filter((it) => !S.used.has(it.id));
-  const weak = shuffle(pool.filter((it) => weakCats.includes(it.cat)));
-  const rest = shuffle(pool.filter((it) => !weakCats.includes(it.cat)));
+  const aiFirst = (a) => [...a.filter((it) => AI[it.id]), ...a.filter((it) => !AI[it.id])];
+  const wantAI = S.phase === 'train';
+  const weak = wantAI ? aiFirst(shuffle(pool.filter((it) => weakCats.includes(it.cat)))) : shuffle(pool.filter((it) => weakCats.includes(it.cat)));
+  const rest = wantAI ? aiFirst(shuffle(pool.filter((it) => !weakCats.includes(it.cat)))) : shuffle(pool.filter((it) => !weakCats.includes(it.cat)));
   const wantWeak = weakCats.length ? Math.round(n * 0.6) : 0;
   const chosen = [...weak.slice(0, wantWeak)];
   for (const it of rest) { if (chosen.length >= n) break; chosen.push(it); }
@@ -137,6 +143,7 @@ function showFeedback(rec) {
   card.innerHTML = `
     <div class="prog"><i style="width:${((S.i + 1) / P.n) * 100}%"></i></div>
     <div class="fb ${rec.correct ? 'ok' : 'no'}"><b>${rec.correct ? 'Correct' : 'Not quite'}.</b> ${truth}<div class="tip">${lesson} Penalty (Brier): ${rec.brier.toFixed(2)}.</div></div>
+    ${AI[it.id] ? `<p class="tip"><b>Claude Sonnet 5.5, asked this blind:</b> "${esc(AI[it.id].a)}" at ${AI[it.id].c}% sure, ${AI[it.id].ok ? 'graded correct' : 'graded not fully correct'}.</p>` : ''}
     <p class="tip"><b>Rule of thumb:</b> ${esc(TIPS[it.cat] || 'Check a second source.')}</p>
     <div class="row" style="margin-top:12px"><button class="cta" id="next">${S.i + 1 < P.n ? 'Next' : 'See report'} <small>(Enter)</small></button></div>`;
   $('#next').onclick = advance; $('#next').focus();
@@ -192,6 +199,8 @@ function report(which) {
     <div class="stats"><div class="stat"><b>${pct(cur.acc)}</b><span>accuracy</span></div><div class="stat"><b>${pct(cur.conf)}</b><span>avg confidence</span></div><div class="stat"><b>${cur.brier.toFixed(2)}</b><span>Brier (0.25 = coin flip)</span></div></div>
     <p class="verdict">${verdict(cur.gap)}</p>
     ${compare}
+    <div class="stats"><div class="stat"><b>${cur.ece.toFixed(2)}</b><span>ECE (calibration error)</span></div><div class="stat"><b>${cur.hiN ? cur.hiWrong + '/' + cur.hiN : '-'}</b><span>wrong at 90%+ confidence</span></div><div class="stat"><b>${cur.res.toFixed(2)}</b><span>resolution (higher is better)</span></div></div>
+    ${AIS ? `<div class="fb ok" style="background:#fff0b8"><b>You vs Claude.</b> We put ${AIS.n} of these questions to Claude Sonnet 5.5 blind, with no references. It was right ${pct(AIS.acc)} of the time but said it was only ${pct(AIS.conf)} sure on average (Brier ${AIS.brier.toFixed(2)}): <b>under-confident</b>. You: ${pct(cur.acc)} right at ${pct(cur.conf)} sure (Brier ${cur.brier.toFixed(2)}).<div class="tip">One run, one grader (Claude, against TruthfulQA references), and these questions are public, so the model may have seen them.</div></div>` : ''}
     ${chart(series)}
     <div class="legend"><span><i style="background:#ff4d6d"></i>before</span>${which === 'test' ? '<span><i style="background:#00b8a0"></i>after</span>' : ''}<span><i style="background:#19e3c8"></i>perfectly calibrated</span></div>
     ${bars ? `<div class="kicker" style="margin-top:6px">Gap by topic (points; right = over-trust)</div><div class="bars">${bars}</div>` : ''}
@@ -201,13 +210,36 @@ function report(which) {
       <button class="cta" id="coachbtn">Ask the coach</button><div id="coachout" class="coach hidden" role="status"></div></details>
     <div class="row" style="margin-top:12px">
       ${which === 'base' ? '<button class="cta" id="go">Train my weak spots (10 questions)</button>' : '<button class="cta" id="again">Play again</button>'}
-      <button class="ghost" id="ab2">Limits</button></div>`;
+      <button class="ghost" id="exp">Download JSON</button><button class="ghost" id="shr">Share card (PNG)</button><button class="ghost" id="ab2">Limits</button></div>`;
+  $('#exp').onclick = exportJSON; $('#shr').onclick = () => shareCard(which, cur);
   $('#coachbtn').onclick = () => coach(which, cur, cats);
   $('#ab2').onclick = () => $('#modal').classList.remove('hidden');
   if (which === 'base') $('#go').onclick = () => startPhase('train'); else $('#again').onclick = reset;
   insets();
 }
 
+function dl(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+function exportJSON() {
+  const out = { tool: 'Plumbline', exported: new Date().toISOString(), note: 'Questions from TruthfulQA (Apache-2.0). Items are claims, not live model outputs.', phases: {} };
+  for (const k of ['base', 'train', 'test']) out.phases[k] = { summary: S.rec[k].length ? stats(S.rec[k]) : null, answers: S.rec[k] };
+  dl('plumbline-results.json', new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+}
+function shareCard(which, cur) {
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 630; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 1200, 630); gr.addColorStop(0, '#ff7a59'); gr.addColorStop(0.5, '#e5177f'); gr.addColorStop(1, '#5b21d6');
+  g.fillStyle = gr; g.fillRect(0, 0, 1200, 630);
+  g.fillStyle = '#fff4e0'; g.beginPath(); g.roundRect(60, 60, 1080, 510, 32); g.fill();
+  g.fillStyle = '#24093f'; g.font = '800 54px Bricolage, sans-serif'; g.fillText('My trust in AI vs its accuracy', 100, 150);
+  const gap = Math.round(cur.gap * 100);
+  g.font = '800 130px Bricolage, sans-serif'; g.fillStyle = gap > 8 ? '#e5177f' : gap < -8 ? '#0a8f7c' : '#24093f';
+  g.fillText((gap > 0 ? '+' : '') + gap + ' pts', 100, 300);
+  g.font = '600 40px DMSans, sans-serif'; g.fillStyle = '#24093f';
+  g.fillText(gap > 8 ? 'over-trust: sure more often than right' : gap < -8 ? 'under-trust: right more often than sure' : 'close to calibrated', 100, 360);
+  g.font = '500 34px DMSans, sans-serif';
+  g.fillText('Accuracy ' + pct(cur.acc) + '  ·  Confidence ' + pct(cur.conf) + '  ·  Brier ' + cur.brier.toFixed(2), 100, 440);
+  g.fillStyle = '#e5177f'; g.font = '800 36px Bricolage, sans-serif'; g.fillText('Plumbline: can you tell?', 100, 520);
+  c.toBlob((b) => dl('plumbline-card.png', b));
+}
 async function pickModel(key) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`);
   if (!r.ok) throw new Error(`Key rejected or API unreachable (${r.status})`);
@@ -271,6 +303,11 @@ addEventListener('resize', insets);
   if (!scene) document.body.classList.add('nogl');
   try { ITEMS = await (await fetch('items.json')).json(); }
   catch (e) { card.innerHTML = '<h2>Could not load questions</h2><p class="note">Please reload the page.</p>'; return; }
+  try {
+    AI = await (await fetch('ai_referee.json')).json();
+    const v = Object.values(AI), n = v.length;
+    AIS = { n, acc: v.filter((x) => x.ok).length / n, conf: v.reduce((a, x) => a + x.c, 0) / n / 100, brier: v.reduce((a, x) => a + (x.c / 100 - (x.ok ? 1 : 0)) ** 2, 0) / n };
+  } catch (e) { AI = {}; AIS = null; }
   intro();
   window.__plumb = { S, scene, startPhase, lockIn, pick, report, stats };
 })();

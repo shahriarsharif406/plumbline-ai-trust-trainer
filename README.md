@@ -12,6 +12,8 @@ Built for SLAY HACKS 2026. Live demo: see the repository's GitHub Pages link.
 Scoring: Brier = (p - y)^2, where p is your probability that the claim is true (confidence if you said True, 1 - confidence if False) and y is 1 if it is true. Over-trust = mean confidence - accuracy.
 
 ## AI use
+- **AI referee:** Claude Sonnet 5.5 answered 50 of the questions blind (question only, with a stated confidence). Graded by Claude against TruthfulQA references: 49/50 right, average stated confidence 85%, Brier 0.04, so the model was under-confident on this set. One run, one grader, public data the model may have seen. See `ai_referee.json`.
+- **Metrics:** Brier score, ECE, Brier resolution, and how often you were wrong at 90%+ confidence. Results can be downloaded as JSON or a share card.
 - The optional **AI coach** sends only summary numbers (not questions) to the Gemini API using a key you paste. It lists the models for your key at run time and picks a current non-2.5 Gemini model. The key lives in memory only. Not tested end to end without a key at build time.
 - This project was written with Claude (Anthropic) as a coding assistant.
 

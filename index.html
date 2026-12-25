@@ -34,6 +34,7 @@
     <ul>
       <li><b>What it measures.</b> Whether your confidence matches your accuracy (calibration), shown with a Brier score. It is not an IQ test or a judgment of you.</li>
       <li><b>Where the claims come from.</b> Questions and answers are from TruthfulQA (Lin, Hilton, Evans, 2021; Apache-2.0): a reference answer and a documented common misconception. They are not live outputs of any one chatbot, but they are the kind of misconception language models often repeat.</li>
+      <li><b>AI referee.</b> For 50 of the questions, Claude Sonnet 5.5 (this project's coding assistant) answered from the question alone and stated how sure it was, in one session. Claude also graded those answers against the TruthfulQA references (49 of 50 judged correct; one partial counted as wrong). TruthfulQA is public, so the model may have seen it. Treat the numbers as an illustration, not a benchmark.</li>
       <li><b>Small samples.</b> Each phase has 8 to 10 questions on different items. Treat before/after results as a hint, not proof.</li>
       <li><b>Scope.</b> English, mostly US-centric facts (some legal items). Some items may be contested or out of date.</li>
       <li><b>Privacy.</b> No account and no server. Your answers stay in this tab. If you use the optional AI coach, only your summary numbers go to Google's Gemini API with the key you paste; the key is never stored.</li>
